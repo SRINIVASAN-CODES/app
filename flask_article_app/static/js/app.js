@@ -1,3 +1,45 @@
+// ---------- Global micro-interactions ----------
+
+// Button ripple: track mouse to power the CSS radial glow inside .btn-dark
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest('.btn-dark');
+  if(!t) return;
+  const r = t.getBoundingClientRect();
+  t.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+  t.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+});
+
+// Animated stat counters — any element with [data-count]
+function animateCount(el){
+  const target = parseFloat(el.getAttribute('data-count')) || 0;
+  const isFloat = String(target).includes('.');
+  const dur = 900;
+  const start = performance.now();
+  const from = 0;
+  function step(now){
+    const p = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const val = from + (target - from) * eased;
+    el.textContent = isFloat ? val.toFixed(1) : Math.round(val).toLocaleString();
+    if(p < 1) requestAnimationFrame(step);
+    else el.textContent = isFloat ? target.toFixed(1) : target.toLocaleString();
+  }
+  requestAnimationFrame(step);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const els = document.querySelectorAll('[data-count]');
+  if('IntersectionObserver' in window){
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if(e.isIntersecting){ animateCount(e.target); obs.unobserve(e.target); }
+      });
+    }, { threshold: .2 });
+    els.forEach(el => obs.observe(el));
+  } else {
+    els.forEach(animateCount);
+  }
+});
+
 // Simple markdown renderer (headings, bold, italic, lists, paragraphs)
 window.renderMarkdown = function(md){
   if(!md) return '';
