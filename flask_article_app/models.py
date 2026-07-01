@@ -67,6 +67,16 @@ class SearchHistory(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
+class ArticleView(db.Model):
+    """Tracks the last time a user viewed a given article (one row per user+article)."""
+    __tablename__ = "article_views"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    article_id = db.Column(db.Integer, db.ForeignKey("articles.id"), nullable=False, index=True)
+    viewed_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    __table_args__ = (db.UniqueConstraint("user_id", "article_id", name="uq_user_article_view"),)
+
+
 class ActivityLog(db.Model):
     __tablename__ = "activity_logs"
     id = db.Column(db.Integer, primary_key=True)

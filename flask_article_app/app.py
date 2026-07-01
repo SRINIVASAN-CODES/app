@@ -15,7 +15,7 @@ from sqlalchemy import func, desc
 from config import Config
 from models import (
     db, User, PasswordReset, Article, GenerationHistory,
-    SearchHistory, ActivityLog,
+    SearchHistory, ActivityLog, ArticleView,
 )
 from ai_service import generate_article, ARTICLE_TYPES, sanitize_html
 
@@ -62,6 +62,19 @@ def create_app():
             db.session.commit()
         except Exception:
             db.session.rollback()
+
+    def humanize_ago(dt):
+        if not dt:
+            return ""
+        delta = datetime.utcnow() - dt
+        s = int(delta.total_seconds())
+        if s < 60:      return "just now"
+        if s < 3600:    return f"{s // 60}m ago"
+        if s < 86400:   return f"{s // 3600}h ago"
+        if s < 604800:  return f"{s // 86400}d ago"
+        return dt.strftime("%b %d, %Y")
+
+    app.jinja_env.filters["ago"] = humanize_ago
 
     # ---------- Auth ----------
     @app.route("/register", methods=["GET", "POST"])
@@ -179,6 +192,15 @@ def create_app():
             .limit(5)
             .all()
         )
+        # Last 10 recently viewed articles (unique by article)
+        recently_viewed = (
+            db.session.query(Article, ArticleView.viewed_at)
+            .join(ArticleView, ArticleView.article_id == Article.id)
+            .filter(ArticleView.user_id == current_user.id)
+            .order_by(desc(ArticleView.viewed_at))
+            .limit(10)
+            .all()
+        )
         return render_template(
             "dashboard.html",
             total_articles=total_articles,
@@ -187,6 +209,7 @@ def create_app():
             total_downloads=total_downloads,
             total_gens=total_gens,
             recent=recent,
+            recently_viewed=recently_viewed,
         )
 
     # ---------- Article generation ----------
@@ -278,6 +301,12 @@ def create_app():
     def article_view(aid):
         article = Article.query.filter_by(id=aid, user_id=current_user.id).first_or_404()
         article.views = (article.views or 0) + 1
+        # Upsert into recently-viewed history
+        view = ArticleView.query.filter_by(user_id=current_user.id, article_id=aid).first()
+        if view:
+            view.viewed_at = datetime.utcnow()
+        else:
+            db.session.add(ArticleView(user_id=current_user.id, article_id=aid))
         db.session.commit()
         return render_template("article_view.html", article=article)
 
@@ -312,6 +341,8 @@ def create_app():
     @login_required
     def article_delete(aid):
         article = Article.query.filter_by(id=aid, user_id=current_user.id).first_or_404()
+        # Cascade delete related view-history entries first (portable across DBs)
+        ArticleView.query.filter_by(article_id=aid).delete()
         db.session.delete(article)
         db.session.commit()
         log("delete_article", f"article_id={aid}")
