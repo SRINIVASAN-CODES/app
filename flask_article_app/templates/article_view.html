@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} · ArticleStudio{% endblock %}
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <a href="{{ url_for('articles_list') }}" class="link-plain small"><i class="bi bi-arrow-left"></i> Back to articles</a>
+    <h1 class="page-title mb-1">{{ article.title }}</h1>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="chip">{{ article.article_type }}</span>
+      <span class="small text-muted">Created {{ article.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+      <span class="small text-muted">· Updated {{ article.updated_at.strftime('%b %d, %Y %H:%M') }}</span>
+    </div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button id="downloadBtn" data-id="{{ article.id }}" class="btn btn-dark"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
+    <button id="editToggle" class="btn btn-outline-dark"><i class="bi bi-pencil"></i> Edit</button>
+    <form action="{{ url_for('article_archive', aid=article.id) }}" method="post">
+      <button class="btn btn-outline-secondary">
+        {% if article.status == 'active' %}Archive{% else %}Unarchive{% endif %}
+      </button>
+    </form>
+    <form action="{{ url_for('article_delete', aid=article.id) }}" method="post"
+          onsubmit="return confirm('Delete this article permanently?');">
+      <button class="btn btn-outline-danger"><i class="bi bi-trash"></i></button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-9">
+    <div class="section-card" id="viewCard">
+      <div id="renderedContent" class="article-body">{{ article.content|safe }}</div>
+    </div>
+
+    <div class="section-card d-none" id="editCard">
+      <form method="post" action="{{ url_for('article_edit', aid=article.id) }}">
+        <label class="form-label">Title</label>
+        <input name="title" class="form-control form-control-lg" value="{{ article.title }}" required />
+        <label class="form-label mt-3">Content (markdown supported)</label>
+        <textarea name="content" rows="20" class="form-control" required>{{ article.content }}</textarea>
+        <div class="d-flex gap-2 mt-3">
+          <button class="btn btn-dark">Save changes</button>
+          <button type="button" id="cancelEdit" class="btn btn-outline-dark">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="section-card stat-side">
+      <h3 class="section-title">Article stats</h3>
+      <ul class="stat-list mt-3">
+        <li><span>Views</span><strong>{{ article.views }}</strong></li>
+        <li><span>Downloads</span><strong>{{ article.downloads }}</strong></li>
+        <li><span>Reading time</span><strong>{{ (article.reading_time_seconds // 60) }}m {{ (article.reading_time_seconds % 60) }}s</strong></li>
+        <li><span>Status</span><strong class="text-capitalize">{{ article.status }}</strong></li>
+      </ul>
+    </div>
+    <div class="section-card mt-3">
+      <h3 class="section-title">Topic</h3>
+      <p class="text-muted small mt-2">{{ article.topic }}</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Render markdown for display
+  const rawContent = {{ article.content|tojson }};
+  document.getElementById('renderedContent').innerHTML = window.renderMarkdown(rawContent);
+
+  // Edit toggle
+  document.getElementById('editToggle').onclick = () => {
+    document.getElementById('viewCard').classList.add('d-none');
+    document.getElementById('editCard').classList.remove('d-none');
+  };
+  document.getElementById('cancelEdit').onclick = () => {
+    document.getElementById('editCard').classList.add('d-none');
+    document.getElementById('viewCard').classList.remove('d-none');
+  };
+
+  // PDF download
+  document.getElementById('downloadBtn').onclick = async () => {
+    const id = {{ article.id }};
+    const title = {{ article.title|tojson }};
+    const content = rawContent;
+    window.downloadArticlePDF(title, content);
+    await fetch(`/api/articles/${id}/track-download`, { method:'POST' });
+  };
+
+  // Reading time tracker
+  window.trackReadingTime({{ article.id }});
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Reset password · ArticleStudio{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark lg">A</span>
+      <h1>Choose a new password</h1>
+    </div>
+    <form method="post" class="auth-form">
+      <label class="form-label">New password</label>
+      <input name="password" type="password" required minlength="6" class="form-control form-control-lg" />
+      <button class="btn btn-dark btn-lg w-100 mt-4">Update password</button>
+    </form>
+  </div>
+  <div class="auth-side"><div class="side-inner"><h2>Almost done.</h2><p>You'll be signed in with your new password.</p></div></div>
+</div>
+{% endblock %}

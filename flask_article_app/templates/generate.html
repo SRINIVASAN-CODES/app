@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Generate · ArticleStudio{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="eyebrow">AI generator</div>
+  <h1 class="page-title">Turn a topic into an article.</h1>
+  <p class="page-sub">Powered by Claude Sonnet 4.5. Try a topic like <em>“Who was the first astronaut to walk on the moon?”</em></p>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-4">
+    <div class="section-card">
+      <h2 class="section-title">Your topic</h2>
+      <form id="genForm" class="mt-3">
+        <label class="form-label">Topic</label>
+        <textarea id="topic" rows="4" class="form-control" required
+          placeholder="e.g. The impact of AI on modern journalism"></textarea>
+
+        <label class="form-label mt-3">Article type</label>
+        <select id="article_type" class="form-select" required>
+          {% for t in article_types %}
+            <option value="{{ t }}">{{ t }}</option>
+          {% endfor %}
+        </select>
+
+        <div class="d-grid mt-4 gap-2">
+          <button id="genBtn" type="submit" class="btn btn-dark btn-lg">
+            <i class="bi bi-magic"></i> <span>Generate article</span>
+          </button>
+          <button id="regenBtn" type="button" class="btn btn-outline-dark d-none">
+            <i class="bi bi-arrow-repeat"></i> Regenerate
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="section-card mt-4 tips-card">
+      <h3 class="tips-title"><i class="bi bi-lightbulb"></i> Tips for better output</h3>
+      <ul>
+        <li>Be specific: names, dates, angle you want.</li>
+        <li>Pick the right article type — it changes tone.</li>
+        <li>Not happy? Hit Regenerate for a fresh take.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="section-card result-card">
+      <div id="resultEmpty" class="empty-state">
+        <i class="bi bi-file-earmark-text"></i>
+        <p>Your generated article will appear here.</p>
+      </div>
+
+      <div id="resultLoading" class="loading-state d-none">
+        <div class="spinner-border" role="status"></div>
+        <p>Claude is thinking… drafting your article.</p>
+      </div>
+
+      <div id="resultBox" class="d-none">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+          <h2 id="resTitle" class="result-title"></h2>
+          <span id="resType" class="chip"></span>
+        </div>
+        <hr/>
+        <div id="resContent" class="article-body"></div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+          <a id="openBtn" class="btn btn-outline-dark" href="#"><i class="bi bi-box-arrow-up-right"></i> Open</a>
+          <button id="editBtn" class="btn btn-outline-dark"><i class="bi bi-pencil"></i> Edit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const genForm = document.getElementById('genForm');
+const genBtn = document.getElementById('genBtn');
+const regenBtn = document.getElementById('regenBtn');
+const resultEmpty = document.getElementById('resultEmpty');
+const resultLoading = document.getElementById('resultLoading');
+const resultBox = document.getElementById('resultBox');
+const resTitle = document.getElementById('resTitle');
+const resType = document.getElementById('resType');
+const resContent = document.getElementById('resContent');
+const openBtn = document.getElementById('openBtn');
+const editBtn = document.getElementById('editBtn');
+let currentId = null;
+
+async function callGenerate(regenId){
+  const topic = document.getElementById('topic').value.trim();
+  const article_type = document.getElementById('article_type').value;
+  if(!topic){ return; }
+  resultEmpty.classList.add('d-none');
+  resultBox.classList.add('d-none');
+  resultLoading.classList.remove('d-none');
+  genBtn.disabled = true; regenBtn.disabled = true;
+  try{
+    const res = await fetch('/api/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ topic, article_type, regenerate_id: regenId || null })
+    });
+    if(!res.ok){
+      const err = await res.json().catch(()=>({error:'Failed'}));
+      alert(err.error || 'Failed to generate. Check ANTHROPIC_API_KEY.');
+      resultLoading.classList.add('d-none');
+      resultEmpty.classList.remove('d-none');
+      return;
+    }
+    const data = await res.json();
+    currentId = data.id;
+    resTitle.textContent = data.title;
+    resType.textContent = data.article_type;
+    resContent.innerHTML = window.renderMarkdown(data.content);
+    openBtn.href = '/articles/' + data.id;
+    editBtn.onclick = () => location.href = '/articles/' + data.id;
+    resultLoading.classList.add('d-none');
+    resultBox.classList.remove('d-none');
+    regenBtn.classList.remove('d-none');
+  } finally {
+    genBtn.disabled = false; regenBtn.disabled = false;
+  }
+}
+
+genForm.addEventListener('submit', (e)=>{ e.preventDefault(); callGenerate(null); });
+regenBtn.addEventListener('click', ()=> callGenerate(currentId));
+</script>
+{% endblock %}

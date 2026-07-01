@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Register · ArticleStudio{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark lg">A</span>
+      <h1>Create your account</h1>
+      <p class="muted">100% free. Runs on your laptop.</p>
+    </div>
+    <form method="post" class="auth-form">
+      <label class="form-label">Full name</label>
+      <input name="name" required class="form-control form-control-lg" placeholder="Jane Writer" />
+      <label class="form-label mt-3">Email address</label>
+      <input name="email" type="email" required class="form-control form-control-lg" placeholder="you@example.com" />
+      <label class="form-label mt-3">Password</label>
+      <input name="password" type="password" required minlength="6" class="form-control form-control-lg" placeholder="At least 6 characters" />
+      <button class="btn btn-dark btn-lg w-100 mt-4">Create account</button>
+      <div class="text-center mt-3 small">
+        Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+      </div>
+    </form>
+  </div>
+  <div class="auth-side">
+    <div class="side-inner">
+      <h2>Join in seconds.</h2>
+      <p>Start generating your first article right after signup. No credit card. No trials. No limits from our end.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
