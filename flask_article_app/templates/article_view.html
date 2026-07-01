@@ -71,7 +71,9 @@
     </div>
   </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
   // Edit toggle
   document.getElementById('editToggle').onclick = () => {
@@ -92,8 +94,8 @@
     await fetch(`/api/articles/${id}/track-download`, { method:'POST' });
   };
 
-  // Reading time tracker
-  window.trackReadingTime({{ article.id }});
+  // Reading time tracker (defined in app.js — safe to call now)
+  if (window.trackReadingTime) window.trackReadingTime({{ article.id }});
 
   // Favorite toggle
   document.getElementById('favBtn').addEventListener('click', async () => {

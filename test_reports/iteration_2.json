@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 2 regression re-verification of the ArticleStudio Flask app after the HIGH-priority favorite-pill bug fix. All 6 requested regression flows PASS end-to-end: (1) Favorite pill on /articles/1 toggles state + fires POST /api/articles/<id>/toggle-favorite (200), (2) reading-time tracker POSTs /api/articles/1/track-reading (200) after ~15s and sidebar reading time updates from '2m 0s' to '2m 18s' on reload, (3) NO JS console/page errors on /login, /, /articles, /articles/1, /analytics, /logs, (4) dark-mode toggle flips + persists via localStorage across reload, (5) star toggle in the /articles list still works (fav-toggle-<id>), (6) auth login button now selectable via button[type='submit']. IMPORTANT ENV NOTE: the fix worked ONLY after the Flask process was restarted. See action_items.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json"],
+  "action_items": [
+    "ENV FIX (IMPORTANT for future iterations): /app/flask_article_app/_serve.py starts Flask with debug=False and use_reloader=False, so Jinja templates do NOT hot-reload on file change. The iteration_1 fix on disk (article_view.html moving <script> into {% block scripts %} + adding the window.trackReadingTime guard) was correct but the RUNNING process was still serving the pre-fix template until I restarted it. If future iterations edit any template, either (a) restart _serve.py, or (b) set app.config['TEMPLATES_AUTO_RELOAD'] = True (and app.jinja_env.auto_reload = True) in _serve.py so hot-reload actually works. The previous iteration's advice 'Jinja templates hot-reload per request so the fix is live' is INCORRECT for this launcher — do NOT rely on it."
+  ],
+  "critical_code_review_comments": [
+    "_serve.py runs debug=False, use_reloader=False without TEMPLATES_AUTO_RELOAD — hot-reload advertised in the review request is not enabled; testers/dev will hit stale-template surprises. Enable template auto-reload or document the restart requirement.",
+    "app.js window.trackReadingTime uses setInterval + wall-clock elapsed but does not clearInterval on SPA-style route change (fine for Flask full page reloads today; note if migrating).",
+    "No CSRF protection on state-changing POSTs (/api/articles/<id>/toggle-favorite, /track-reading, /track-download, /register, /login, /forgot-password). Acceptable for a local-only laptop app; keep an eye on it if the app is ever exposed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend-only run per request)", "frontend": "6/6 regression flows = 100%"},
+  "test_credentials": "alex@demo.local / demopass (seeded, works). button[type='submit'] now works on /login, /register, /forgot-password after the E1 hygiene change.",
+  "seed_data_creation": "None new. Reading-time counter incremented on article #1 by 18s during the tracker test (side effect of legitimate verification; not seed data).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Server on http://127.0.0.1:5000 launched via `cd /app/flask_article_app && python _serve.py &` — debug=False, use_reloader=False, TEMPLATES_AUTO_RELOAD NOT set. IF YOU EDIT ANY TEMPLATE, you MUST restart the Flask process for changes to take effect. Do NOT trust 'hot-reload per request' notes from earlier iterations. Seeded creds: alex@demo.local / demopass. Do NOT hit /api/generate (Anthropic API stubbed). testids: fav-toggle-lg (article view page), fav-toggle-<id> (articles list). Screenshots at /app/test_reports/article_before.png and /app/test_reports/article_after.png show the confirmed state flip.",
+  "rca of the issue": "Iteration-1 bug (favorite pill unresponsive) had TWO layers. Layer 1 (fixed on disk by E1): the inline <script> in article_view.html sat inside {% block content %}, executing BEFORE static/js/app.js at the bottom of base.html; the reference to window.trackReadingTime threw TypeError and aborted the rest of the inline block including favBtn's addEventListener. E1's fix moved the <script> into {% block scripts %} (which renders AFTER app.js) and added an `if (window.trackReadingTime)` guard — verified in /app/flask_article_app/templates/article_view.html lines 76-121. Layer 2 (discovered THIS iteration): the running Flask process was launched with debug=False + use_reloader=False (see /app/flask_article_app/_serve.py line 53), and Jinja was serving the CACHED pre-fix template — I confirmed by curl'ing /articles/1 and finding `window.trackReadingTime(1);` (no guard) still rendered BEFORE the app.js <script> tag. After I restarted _serve.py (kill + relaunch), the fresh template was served (app.js at line 160 of rendered HTML, guarded call at line 183), the pageerror disappeared, and every regression flow passed. Mitigation for E1: enable template auto-reload in _serve.py or document that template edits require a Flask restart."
+}
