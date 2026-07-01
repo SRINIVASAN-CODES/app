@@ -54,6 +54,55 @@
 <script>
 let charts = {};
 let latest = null;
+
+function themeColors(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return {
+    ink: dark ? '#f4f1e8' : '#111827',
+    grid: dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)',
+    barFill: dark ? '#b6f04a' : '#111827',
+    lineStroke: dark ? '#b6f04a' : '#0ea5a4',
+    lineFill: dark ? 'rgba(182,240,74,.18)' : 'rgba(14,165,164,.15)',
+  };
+}
+
+function destroyCharts(){
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch(e){} });
+  charts = {};
+}
+
+function renderCharts(d){
+  const tc = themeColors();
+  Chart.defaults.color = tc.ink;
+  const palette = ['#7aa7ff','#0ea5a4','#f59e0b','#e11d48','#84cc16','#a855f7','#f97316','#0284c7','#f5507c','#64748b'];
+
+  charts.pie = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: { labels: d.by_category.labels, datasets: [{ data: d.by_category.counts, backgroundColor: palette, borderWidth: 0 }]},
+    options: { plugins:{ legend:{ position:'right', labels:{ color: tc.ink } } }, cutout: '58%', animation: false }
+  });
+
+  charts.bar = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: { labels: d.top_search.labels, datasets: [{ label:'Searches', data: d.top_search.counts, backgroundColor: tc.barFill, borderRadius: 6 }]},
+    options: { indexAxis: 'y', plugins:{ legend:{ display:false } },
+      scales:{
+        x:{ beginAtZero:true, ticks:{ precision:0, color: tc.ink }, grid:{ color: tc.grid } },
+        y:{ ticks:{ color: tc.ink }, grid:{ display:false } }
+      }, animation: false }
+  });
+
+  charts.line = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: { labels: d.per_day.labels, datasets: [{ label:'Articles', data: d.per_day.counts, borderColor: tc.lineStroke, backgroundColor: tc.lineFill, fill:true, tension:.35, pointRadius:4 }]},
+    options: { plugins:{ legend:{ display:false }},
+      scales:{
+        x:{ ticks:{ color: tc.ink }, grid:{ color: tc.grid } },
+        y:{ beginAtZero:true, ticks:{ precision:0, color: tc.ink }, grid:{ color: tc.grid } }
+      }, animation: false }
+  });
+}
+
 async function loadAnalytics(){
   const res = await fetch('/api/analytics');
   const d = await res.json();
@@ -63,25 +112,8 @@ async function loadAnalytics(){
   document.getElementById('tReading').textContent = d.totals.reading_minutes;
   document.getElementById('tGens').textContent = d.totals.generations;
 
-  const palette = ['#111827','#0ea5a4','#f59e0b','#e11d48','#6366f1','#84cc16','#f97316','#0284c7','#a855f7','#64748b'];
-
-  charts.pie = new Chart(document.getElementById('pieChart'), {
-    type: 'doughnut',
-    data: { labels: d.by_category.labels, datasets: [{ data: d.by_category.counts, backgroundColor: palette, borderWidth: 0 }]},
-    options: { plugins:{ legend:{ position:'right' } }, cutout: '58%', animation: false }
-  });
-
-  charts.bar = new Chart(document.getElementById('barChart'), {
-    type: 'bar',
-    data: { labels: d.top_search.labels, datasets: [{ label:'Searches', data: d.top_search.counts, backgroundColor: '#111827', borderRadius: 6 }]},
-    options: { indexAxis: 'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ precision:0 }}}, animation: false }
-  });
-
-  charts.line = new Chart(document.getElementById('lineChart'), {
-    type: 'line',
-    data: { labels: d.per_day.labels, datasets: [{ label:'Articles', data: d.per_day.counts, borderColor:'#0ea5a4', backgroundColor:'rgba(14,165,164,.15)', fill:true, tension:.35, pointRadius:4 }]},
-    options: { plugins:{ legend:{ display:false }}, scales:{ y:{ beginAtZero:true, ticks:{ precision:0 }}}, animation: false }
-  });
+  destroyCharts();
+  renderCharts(d);
 
   const body = document.getElementById('historyBody');
   body.innerHTML = d.history.length ? d.history.map(h => `
@@ -93,6 +125,13 @@ async function loadAnalytics(){
   document.getElementById('exportPdfBtn').disabled = false;
 }
 loadAnalytics();
+
+// Re-render charts when theme changes
+document.addEventListener('themechange', () => {
+  if(!latest) return;
+  destroyCharts();
+  renderCharts(latest);
+});
 
 document.getElementById('exportPdfBtn').addEventListener('click', () => {
   const btn = document.getElementById('exportPdfBtn');

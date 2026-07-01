@@ -1,5 +1,28 @@
 // ---------- Global micro-interactions ----------
 
+// Theme toggle (Light / Dark) — persists in localStorage
+(function initTheme(){
+  function currentTheme(){
+    return document.documentElement.getAttribute('data-theme') || 'light';
+  }
+  function applyTheme(theme){
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('theme', theme); } catch(e){ /* storage disabled */ }
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+  }
+  window.getCurrentTheme = currentTheme;
+  window.applyTheme = applyTheme;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('themeToggle');
+    if(!btn) return;
+    btn.addEventListener('click', () => {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+    });
+  });
+})();
+
 // Button ripple: track mouse to power the CSS radial glow inside .btn-dark
 document.addEventListener('mousemove', (e) => {
   const t = e.target.closest('.btn-dark');
