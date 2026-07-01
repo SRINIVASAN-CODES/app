@@ -68,10 +68,14 @@ def create_app():
             return ""
         delta = datetime.utcnow() - dt
         s = int(delta.total_seconds())
-        if s < 60:      return "just now"
-        if s < 3600:    return f"{s // 60}m ago"
-        if s < 86400:   return f"{s // 3600}h ago"
-        if s < 604800:  return f"{s // 86400}d ago"
+        if s < 60:
+            return "just now"
+        if s < 3600:
+            return f"{s // 60}m ago"
+        if s < 86400:
+            return f"{s // 3600}h ago"
+        if s < 604800:
+            return f"{s // 86400}d ago"
         return dt.strftime("%b %d, %Y")
 
     app.jinja_env.filters["ago"] = humanize_ago
