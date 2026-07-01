@@ -899,3 +899,63 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{ background: #5a5d68 }
 
 /* Section title dot: use amber in dark for warmer contrast */
 html[data-theme="dark"] .section-title::before{ box-shadow: 0 0 0 3px rgba(182,240,74,.18) }
+
+/* =========================================================
+   Favorite / Bookmark toggles
+   ========================================================= */
+.fav-toggle{
+  background: transparent;
+  border: none;
+  padding: .3rem .4rem;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color .18s ease, transform .18s var(--ease), background-color .18s ease;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.fav-toggle:hover{
+  color: var(--accent-2);
+  background: rgba(255,181,71,.10);
+  transform: scale(1.15);
+}
+.fav-toggle.is-fav{ color: var(--accent-2) }
+.fav-toggle:disabled{ opacity: .55; cursor: wait }
+
+.fav-toggle-lg{
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: .55rem 1.05rem;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: .5rem;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, transform .18s var(--ease);
+}
+.fav-toggle-lg i{ color: var(--muted); transition: color .2s ease }
+.fav-toggle-lg:hover{
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+  transform: translateY(-1px);
+}
+.fav-toggle-lg:hover i{ color: var(--accent-2) }
+.fav-toggle-lg.is-fav{
+  background: rgba(255,181,71,.14);
+  border-color: var(--accent-2);
+  color: #8a5b0e;
+}
+.fav-toggle-lg.is-fav i{ color: var(--accent-2) }
+html[data-theme="dark"] .fav-toggle-lg.is-fav{
+  background: rgba(255,181,71,.14);
+  color: #ffce7a;
+}
+.fav-toggle-lg:disabled{ opacity: .6; cursor: wait }
+
+/* Little pop animation on toggle */
+@keyframes favPop{
+  0%   { transform: scale(1) }
+  40%  { transform: scale(1.35) rotate(-8deg) }
+  100% { transform: scale(1) rotate(0) }
+}
+.fav-pop i{ animation: favPop .45s var(--ease) }

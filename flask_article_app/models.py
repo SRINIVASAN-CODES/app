@@ -40,6 +40,7 @@ class Article(db.Model):
     article_type = db.Column(db.String(60), nullable=False, index=True)
     content = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), default="active", index=True)  # active / archived
+    is_favorite = db.Column(db.Boolean, default=False, index=True, nullable=False)
     downloads = db.Column(db.Integer, default=0)
     views = db.Column(db.Integer, default=0)
     reading_time_seconds = db.Column(db.Integer, default=0)

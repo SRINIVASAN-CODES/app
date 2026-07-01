@@ -37,6 +37,19 @@ def create_app():
     # Create tables on startup
     with app.app_context():
         db.create_all()
+        # Lightweight forward migration: add is_favorite if the column was missing
+        # (for users upgrading from a previous version of the app).
+        try:
+            from sqlalchemy import inspect, text
+            insp = inspect(db.engine)
+            cols = {c["name"] for c in insp.get_columns("articles")}
+            if "is_favorite" not in cols:
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        "ALTER TABLE articles ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT 0"
+                    ))
+        except Exception:
+            pass
 
     def log(action, details="", user_id=None):
         try:
@@ -155,6 +168,7 @@ def create_app():
     def dashboard():
         total_articles = Article.query.filter_by(user_id=current_user.id).count()
         active_articles = Article.query.filter_by(user_id=current_user.id, status="active").count()
+        favorite_articles = Article.query.filter_by(user_id=current_user.id, is_favorite=True).count()
         total_downloads = db.session.query(func.coalesce(func.sum(Article.downloads), 0)).filter(
             Article.user_id == current_user.id
         ).scalar()
@@ -169,6 +183,7 @@ def create_app():
             "dashboard.html",
             total_articles=total_articles,
             active_articles=active_articles,
+            favorite_articles=favorite_articles,
             total_downloads=total_downloads,
             total_gens=total_gens,
             recent=recent,
@@ -240,8 +255,11 @@ def create_app():
         q = (request.args.get("q") or "").strip()
         status = request.args.get("status", "active")
         query = Article.query.filter_by(user_id=current_user.id)
-        if status in ("active", "archived"):
+        if status == "favorites":
+            query = query.filter_by(is_favorite=True)
+        elif status in ("active", "archived"):
             query = query.filter_by(status=status)
+        # 'all' → no filter
         if q:
             like = f"%{q}%"
             query = query.filter(
@@ -299,6 +317,15 @@ def create_app():
         log("delete_article", f"article_id={aid}")
         flash("Article deleted.", "info")
         return redirect(url_for("articles_list"))
+
+    @app.route("/api/articles/<int:aid>/toggle-favorite", methods=["POST"])
+    @login_required
+    def toggle_favorite(aid):
+        article = Article.query.filter_by(id=aid, user_id=current_user.id).first_or_404()
+        article.is_favorite = not bool(article.is_favorite)
+        db.session.commit()
+        log("toggle_favorite", f"article_id={aid}, favorite={article.is_favorite}")
+        return jsonify({"is_favorite": bool(article.is_favorite)})
 
     @app.route("/api/articles/<int:aid>/track-download", methods=["POST"])
     @login_required

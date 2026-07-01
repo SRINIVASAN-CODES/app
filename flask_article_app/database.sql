@@ -33,12 +33,13 @@ CREATE TABLE IF NOT EXISTS articles (
     article_type VARCHAR(60) NOT NULL,
     content MEDIUMTEXT NOT NULL,
     status VARCHAR(20) DEFAULT 'active',
+    is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
     downloads INT DEFAULT 0,
     views INT DEFAULT 0,
     reading_time_seconds INT DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX (user_id), INDEX (article_type), INDEX (status), INDEX (created_at),
+    INDEX (user_id), INDEX (article_type), INDEX (status), INDEX (is_favorite), INDEX (created_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 

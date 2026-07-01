@@ -21,14 +21,16 @@
     </div>
   </div>
   <div class="col-md-6 col-xl-3">
-    <div class="stat-card accent-lime">
-      <div class="stat-label">Active</div>
-      <div class="stat-value" data-count="{{ active_articles }}">0</div>
-      <div class="stat-foot"><i class="bi bi-check2-circle"></i> Not archived</div>
+    <a href="{{ url_for('articles_list', status='favorites') }}" class="text-decoration-none">
+    <div class="stat-card accent-amber">
+      <div class="stat-label">Favorites</div>
+      <div class="stat-value" data-count="{{ favorite_articles }}">0</div>
+      <div class="stat-foot"><i class="bi bi-star-fill"></i> Quick access</div>
     </div>
+    </a>
   </div>
   <div class="col-md-6 col-xl-3">
-    <div class="stat-card accent-amber">
+    <div class="stat-card accent-lime">
       <div class="stat-label">Downloads</div>
       <div class="stat-value" data-count="{{ total_downloads }}">0</div>
       <div class="stat-foot"><i class="bi bi-cloud-arrow-down"></i> PDFs saved</div>

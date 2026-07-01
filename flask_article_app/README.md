@@ -155,6 +155,12 @@ flask_article_app/
 
 **Port 5000 in use** — Edit the last line of `app.py` and change `port=5000` to e.g. `port=5050`.
 
+**Upgrading an existing database** — This release added a `is_favorite` column to the `articles` table.
+The app will attempt to add it automatically on startup. If for any reason it doesn't, run:
+```sql
+ALTER TABLE articles ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT 0;
+```
+
 ---
 
 Enjoy! Everything runs 100% on your laptop.

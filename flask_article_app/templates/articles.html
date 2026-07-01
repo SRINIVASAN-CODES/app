@@ -20,9 +20,10 @@
     </div>
     <div class="col-md-3">
       <select name="status" class="form-select">
-        <option value="active"   {% if status=='active' %}selected{% endif %}>Active</option>
-        <option value="archived" {% if status=='archived' %}selected{% endif %}>Archived</option>
-        <option value="all"      {% if status=='all' %}selected{% endif %}>All</option>
+        <option value="active"    {% if status=='active' %}selected{% endif %}>Active</option>
+        <option value="favorites" {% if status=='favorites' %}selected{% endif %}>★ Favorites</option>
+        <option value="archived"  {% if status=='archived' %}selected{% endif %}>Archived</option>
+        <option value="all"       {% if status=='all' %}selected{% endif %}>All</option>
       </select>
     </div>
     <div class="col-md-3 d-grid">
@@ -36,11 +37,20 @@
   <div class="table-responsive">
   <table class="table article-table align-middle">
     <thead>
-      <tr><th>Title</th><th>Type</th><th>Views</th><th>Downloads</th><th>Read time</th><th>Status</th><th>Created</th><th></th></tr>
+      <tr><th style="width:44px"></th><th>Title</th><th>Type</th><th>Views</th><th>Downloads</th><th>Read time</th><th>Status</th><th>Created</th><th></th></tr>
     </thead>
     <tbody>
     {% for a in items %}
       <tr>
+        <td class="text-center">
+          <button type="button"
+                  class="fav-toggle {% if a.is_favorite %}is-fav{% endif %}"
+                  data-id="{{ a.id }}"
+                  data-testid="fav-toggle-{{ a.id }}"
+                  aria-label="Toggle favorite" title="Toggle favorite">
+            <i class="bi {% if a.is_favorite %}bi-star-fill{% else %}bi-star{% endif %}"></i>
+          </button>
+        </td>
         <td class="fw-semibold"><a class="link-plain" href="{{ url_for('article_view', aid=a.id) }}">{{ a.title }}</a>
           <div class="small text-muted text-truncate" style="max-width:340px">{{ a.topic }}</div>
         </td>
@@ -72,10 +82,39 @@
   </div>
   {% else %}
     <div class="empty-state">
-      <i class="bi bi-inbox"></i>
-      <p>No articles match your filter.</p>
-      <a href="{{ url_for('generate_page') }}" class="btn btn-dark">Generate one</a>
+      {% if status == 'favorites' %}
+        <i class="bi bi-star"></i>
+        <p>No favorites yet. Star an article to save it here.</p>
+        <a href="{{ url_for('articles_list') }}" class="btn btn-dark">Browse articles</a>
+      {% else %}
+        <i class="bi bi-inbox"></i>
+        <p>No articles match your filter.</p>
+        <a href="{{ url_for('generate_page') }}" class="btn btn-dark">Generate one</a>
+      {% endif %}
     </div>
   {% endif %}
 </div>
+
+<script>
+// Favorite toggle handler
+document.querySelectorAll('.fav-toggle').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
+    const icon = btn.querySelector('i');
+    btn.disabled = true;
+    try{
+      const r = await fetch(`/api/articles/${id}/toggle-favorite`, { method:'POST' });
+      if(!r.ok) throw new Error('failed');
+      const { is_favorite } = await r.json();
+      btn.classList.toggle('is-fav', is_favorite);
+      icon.classList.toggle('bi-star', !is_favorite);
+      icon.classList.toggle('bi-star-fill', is_favorite);
+      // Little pop animation
+      btn.classList.remove('fav-pop'); void btn.offsetWidth; btn.classList.add('fav-pop');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+</script>
 {% endblock %}
