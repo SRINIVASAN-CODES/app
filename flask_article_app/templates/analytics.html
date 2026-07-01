@@ -1,10 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Analytics · ArticleStudio{% endblock %}
 {% block content %}
-<div class="page-header">
-  <div class="eyebrow">Interaction analysis</div>
-  <h1 class="page-title">Analytics</h1>
-  <p class="page-sub">How you write, what readers read, and where you spend time.</p>
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <div class="eyebrow">Interaction analysis</div>
+    <h1 class="page-title">Analytics</h1>
+    <p class="page-sub">How you write, what readers read, and where you spend time.</p>
+  </div>
+  <button id="exportPdfBtn" class="btn btn-dark btn-lg" disabled>
+    <i class="bi bi-file-earmark-pdf"></i> <span>Export as PDF</span>
+  </button>
 </div>
 
 <div class="row g-4 mt-1" id="totalsRow">
@@ -47,9 +52,12 @@
 </div>
 
 <script>
+let charts = {};
+let latest = null;
 async function loadAnalytics(){
   const res = await fetch('/api/analytics');
   const d = await res.json();
+  latest = d;
   document.getElementById('tArticles').textContent = d.totals.articles;
   document.getElementById('tDownloads').textContent = d.totals.downloads;
   document.getElementById('tReading').textContent = d.totals.reading_minutes;
@@ -57,22 +65,22 @@ async function loadAnalytics(){
 
   const palette = ['#111827','#0ea5a4','#f59e0b','#e11d48','#6366f1','#84cc16','#f97316','#0284c7','#a855f7','#64748b'];
 
-  new Chart(document.getElementById('pieChart'), {
+  charts.pie = new Chart(document.getElementById('pieChart'), {
     type: 'doughnut',
     data: { labels: d.by_category.labels, datasets: [{ data: d.by_category.counts, backgroundColor: palette, borderWidth: 0 }]},
-    options: { plugins:{ legend:{ position:'right' } }, cutout: '58%' }
+    options: { plugins:{ legend:{ position:'right' } }, cutout: '58%', animation: false }
   });
 
-  new Chart(document.getElementById('barChart'), {
+  charts.bar = new Chart(document.getElementById('barChart'), {
     type: 'bar',
     data: { labels: d.top_search.labels, datasets: [{ label:'Searches', data: d.top_search.counts, backgroundColor: '#111827', borderRadius: 6 }]},
-    options: { indexAxis: 'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ precision:0 }}} }
+    options: { indexAxis: 'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ precision:0 }}}, animation: false }
   });
 
-  new Chart(document.getElementById('lineChart'), {
+  charts.line = new Chart(document.getElementById('lineChart'), {
     type: 'line',
     data: { labels: d.per_day.labels, datasets: [{ label:'Articles', data: d.per_day.counts, borderColor:'#0ea5a4', backgroundColor:'rgba(14,165,164,.15)', fill:true, tension:.35, pointRadius:4 }]},
-    options: { plugins:{ legend:{ display:false }}, scales:{ y:{ beginAtZero:true, ticks:{ precision:0 }}} }
+    options: { plugins:{ legend:{ display:false }}, scales:{ y:{ beginAtZero:true, ticks:{ precision:0 }}}, animation: false }
   });
 
   const body = document.getElementById('historyBody');
@@ -81,7 +89,26 @@ async function loadAnalytics(){
     <td><span class="badge ${h.action==='regenerate'?'bg-warning-subtle text-warning':'bg-info-subtle text-info'} text-capitalize">${h.action}</span></td>
     <td class="text-muted">${h.created_at}</td></tr>`).join('')
     : '<tr><td colspan="4" class="text-center text-muted py-4">No history yet.</td></tr>';
+
+  document.getElementById('exportPdfBtn').disabled = false;
 }
 loadAnalytics();
+
+document.getElementById('exportPdfBtn').addEventListener('click', () => {
+  const btn = document.getElementById('exportPdfBtn');
+  btn.disabled = true;
+  const label = btn.querySelector('span');
+  const old = label.textContent; label.textContent = 'Generating…';
+  try{
+    window.exportAnalyticsPDF({
+      userName: {{ current_user.name|tojson }},
+      totals: latest.totals,
+      history: latest.history,
+      charts,
+    });
+  } finally {
+    label.textContent = old; btn.disabled = false;
+  }
+});
 </script>
 {% endblock %}

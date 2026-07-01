@@ -74,6 +74,127 @@ window.downloadArticlePDF = function(title, content){
   doc.save(`${safeTitle || 'article'}.pdf`);
 };
 
+// Analytics dashboard → PDF report
+window.exportAnalyticsPDF = function({ userName, totals, history, charts }){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'pt', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 48;
+  const usableW = pageW - margin*2;
+  let y = margin;
+
+  // Header block
+  doc.setFillColor(17,18,20);
+  doc.rect(0, 0, pageW, 110, 'F');
+  doc.setTextColor(179,240,74);
+  doc.setFont('helvetica','bold'); doc.setFontSize(11);
+  doc.text('ARTICLESTUDIO', margin, 42);
+  doc.setTextColor(255,255,255);
+  doc.setFont('times','bold'); doc.setFontSize(26);
+  doc.text('Analytics report', margin, 78);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(214,211,198);
+  const now = new Date();
+  doc.text(`For ${userName}  ·  ${now.toLocaleString()}`, margin, 96);
+
+  y = 150;
+  doc.setTextColor(17,18,20);
+
+  // Totals grid — 4 cards
+  const cards = [
+    ['Articles',   totals.articles],
+    ['Downloads',  totals.downloads],
+    ['Reading (min)', totals.reading_minutes],
+    ['Generations', totals.generations],
+  ];
+  const cardW = (usableW - 3*12) / 4;
+  const cardH = 78;
+  cards.forEach((c, i) => {
+    const x = margin + i*(cardW + 12);
+    doc.setDrawColor(230,227,216);
+    doc.setFillColor(255,255,255);
+    doc.roundedRect(x, y, cardW, cardH, 10, 10, 'FD');
+    doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    doc.setTextColor(107,114,128);
+    doc.text(String(c[0]).toUpperCase(), x + 12, y + 22);
+    doc.setFont('times','bold'); doc.setFontSize(24);
+    doc.setTextColor(17,18,20);
+    doc.text(String(c[1]), x + 12, y + 58);
+  });
+  y += cardH + 28;
+
+  const addChart = (title, chart, height=220) => {
+    if(y + height + 40 > pageH - margin){ doc.addPage(); y = margin; }
+    doc.setFont('times','bold'); doc.setFontSize(14);
+    doc.setTextColor(17,18,20);
+    doc.text(title, margin, y);
+    y += 12;
+    try{
+      const img = chart.toBase64Image('image/png', 1);
+      // Preserve aspect
+      const canvas = chart.canvas;
+      const ratio = canvas.height / canvas.width;
+      const imgW = usableW;
+      const imgH = Math.min(height, imgW * ratio);
+      doc.addImage(img, 'PNG', margin, y + 8, imgW, imgH);
+      y += imgH + 24;
+    } catch(e){
+      doc.setFontSize(10); doc.setTextColor(150);
+      doc.text('(chart unavailable)', margin, y + 20);
+      y += 40;
+    }
+  };
+
+  addChart('Articles by category', charts.pie, 240);
+  addChart('Most searched topics', charts.bar, 240);
+  addChart('Articles per day (last 14 days)', charts.line, 200);
+
+  // Generation history table
+  if(y + 60 > pageH - margin){ doc.addPage(); y = margin; }
+  doc.setFont('times','bold'); doc.setFontSize(14);
+  doc.setTextColor(17,18,20);
+  doc.text('Generation history', margin, y); y += 18;
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(9);
+  doc.setTextColor(107,114,128);
+  doc.text('TOPIC', margin, y);
+  doc.text('TYPE', margin + usableW*0.5, y);
+  doc.text('ACTION', margin + usableW*0.72, y);
+  doc.text('WHEN', margin + usableW*0.85, y);
+  y += 6;
+  doc.setDrawColor(230,227,216);
+  doc.line(margin, y, pageW - margin, y);
+  y += 14;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(58,61,67);
+  if(!history || !history.length){
+    doc.text('No history yet.', margin, y); y += 16;
+  } else {
+    history.forEach(h => {
+      if(y > pageH - margin - 20){ doc.addPage(); y = margin; }
+      const topicLines = doc.splitTextToSize(h.topic, usableW*0.48);
+      doc.text(topicLines, margin, y);
+      doc.text(h.article_type, margin + usableW*0.5, y);
+      doc.text(h.action, margin + usableW*0.72, y);
+      doc.text(h.created_at, margin + usableW*0.85, y);
+      y += Math.max(14, topicLines.length * 12) + 6;
+    });
+  }
+
+  // Footer pagination
+  const total = doc.internal.pages.length - 1;
+  for(let i=1; i<=total; i++){
+    doc.setPage(i);
+    doc.setFontSize(9); doc.setTextColor(150);
+    doc.text(`Page ${i} of ${total}  ·  ArticleStudio analytics`, margin, pageH - 22);
+  }
+
+  const stamp = now.toISOString().slice(0,10);
+  doc.save(`articlestudio_analytics_${stamp}.pdf`);
+};
+
 // Reading time tracker — sends chunks every 15s until unload
 window.trackReadingTime = function(articleId){
   let elapsed = 0;

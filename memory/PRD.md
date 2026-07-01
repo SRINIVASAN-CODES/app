@@ -41,6 +41,7 @@ Bootstrap and wants to run on their laptop only (not deployed).
 ## Prioritized backlog
 - **P1**: Rich-text editor (TinyMCE / Quill) for the edit view instead of markdown textarea.
 - **P1**: Multi-language article generation (dropdown for output language).
-- **P2**: Export analytics as CSV / PDF report.
+- **P2**: ~~Export analytics as CSV / PDF report.~~ ✅ Done (Feb 2026) — analytics page has "Export as PDF" button that generates a branded multi-page report with totals, all 3 charts (embedded as PNG via `chart.toBase64Image`) and generation history table.
 - **P2**: Team workspaces (share/collaborate on articles).
 - **P2**: SEO score meter after generation.
+- **P2**: Public read-only share links for articles.
