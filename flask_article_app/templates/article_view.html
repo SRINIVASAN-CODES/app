@@ -29,15 +29,15 @@
 <div class="row g-4 mt-1">
   <div class="col-lg-9">
     <div class="section-card" id="viewCard">
-      <div id="renderedContent" class="article-body">{{ article.content|safe }}</div>
+      <div class="article-body">{{ article.content|safe }}</div>
     </div>
 
     <div class="section-card d-none" id="editCard">
       <form method="post" action="{{ url_for('article_edit', aid=article.id) }}">
         <label class="form-label">Title</label>
         <input name="title" class="form-control form-control-lg" value="{{ article.title }}" required />
-        <label class="form-label mt-3">Content (markdown supported)</label>
-        <textarea name="content" rows="20" class="form-control" required>{{ article.content }}</textarea>
+        <label class="form-label mt-3">Content (HTML — only these tags survive sanitization: <code>&lt;h1&gt; &lt;h2&gt; &lt;h3&gt; &lt;p&gt; &lt;ul&gt; &lt;ol&gt; &lt;li&gt; &lt;strong&gt; &lt;em&gt;</code>)</label>
+        <textarea name="content" rows="22" class="form-control font-monospace" required>{{ article.content }}</textarea>
         <div class="d-flex gap-2 mt-3">
           <button class="btn btn-dark">Save changes</button>
           <button type="button" id="cancelEdit" class="btn btn-outline-dark">Cancel</button>
@@ -64,10 +64,6 @@
 </div>
 
 <script>
-  // Render markdown for display
-  const rawContent = {{ article.content|tojson }};
-  document.getElementById('renderedContent').innerHTML = window.renderMarkdown(rawContent);
-
   // Edit toggle
   document.getElementById('editToggle').onclick = () => {
     document.getElementById('viewCard').classList.add('d-none');
@@ -82,8 +78,8 @@
   document.getElementById('downloadBtn').onclick = async () => {
     const id = {{ article.id }};
     const title = {{ article.title|tojson }};
-    const content = rawContent;
-    window.downloadArticlePDF(title, content);
+    const html = {{ article.content|tojson }};
+    window.downloadArticlePDF(title, html);
     await fetch(`/api/articles/${id}/track-download`, { method:'POST' });
   };
 

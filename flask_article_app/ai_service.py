@@ -1,8 +1,18 @@
-"""Claude Sonnet 4.5 article generation service."""
+"""Claude Sonnet 4.5 article generation service.
+
+Produces clean, sanitized HTML using ONLY a strict whitelist of tags:
+<h1>, <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>.
+"""
 import os
+import re
 from anthropic import Anthropic
+import bleach
 
 _client = None
+
+# Strict tag whitelist per product spec
+ALLOWED_TAGS = ["h1", "h2", "h3", "p", "ul", "ol", "li", "strong", "em"]
+ALLOWED_ATTRS: dict = {}
 
 
 def _get_client():
@@ -32,49 +42,90 @@ ARTICLE_TYPES = [
 ]
 
 
-def _build_prompt(topic: str, article_type: str) -> str:
+SYSTEM_PROMPT = (
+    "You are a professional writer. Your job is to generate high-quality, original, "
+    "well-structured, and easy-to-read articles on ANY topic provided by the user.\n\n"
+    "INSTRUCTIONS:\n"
+    "- Accept any topic without restrictions unless it involves harmful or illegal content.\n"
+    "- Create informative, factual, and engaging articles.\n"
+    "- Generate unique content instead of copying existing articles.\n"
+    "- Use simple English that is easy to understand.\n"
+    "- Organize the article with proper headings and subheadings.\n"
+    "- Include an introduction, body, and conclusion.\n"
+    "- If the topic is a question, answer it completely in article format.\n"
+    "- If the user provides only a title or keyword, infer the context and generate a complete article.\n"
+    "- Maintain a professional tone unless another tone is requested.\n"
+    "- Avoid repeating the same information.\n"
+    "- Produce SEO-friendly content with meaningful headings.\n"
+    "- Do not mention that the article was written by AI.\n\n"
+    "OUTPUT FORMAT (STRICT):\n"
+    "- Return the output in clean HTML format using ONLY these tags:\n"
+    "  <h1>, <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>.\n"
+    "- Start with a single <h1> containing the article title.\n"
+    "- Follow with an introduction <p>, then multiple <h2>/<h3> sections each with <p>s "
+    "  and where helpful <ul>/<ol>, ending with a conclusion <p>.\n"
+    "- Do NOT include <html>, <body>, <head>, <script>, <style>, images, links, or any other tag.\n"
+    "- Do NOT include any HTML attributes (no class, id, style, etc.).\n"
+    "- Do NOT wrap the output in markdown code fences (```html) or add any preamble.\n"
+    "- Aim for a substantial, detailed piece (roughly 900-1600 words)."
+)
+
+
+def _build_user_prompt(topic: str, article_type: str) -> str:
     return (
-        f"You are an expert writer. Write a rich, in-depth {article_type} about the "
-        f"following topic:\n\nTOPIC: {topic}\n\n"
-        "REQUIREMENTS:\n"
-        "- Start with a compelling title on the first line prefixed with 'TITLE: '.\n"
-        "- Then leave a blank line and write the article body.\n"
-        "- Aim for a LONG, detailed piece: 1200-1800 words, with 8-14 substantial paragraphs.\n"
-        "- Structure the body with 3-6 subheadings using markdown '## '. Under each subheading, "
-        "write 2-3 paragraphs. Include an introduction and a concluding paragraph.\n"
-        "- Add engaging, CONTEXTUALLY RELEVANT emojis throughout the article. Guidelines for emojis:\n"
-        "   • Place 1 emoji at the end of the title (matching the topic mood).\n"
-        "   • Prefix each '## ' subheading with 1 relevant emoji, e.g. '## 🚀 The launch'.\n"
-        "   • Sprinkle 1-3 emojis inside each paragraph where they naturally reinforce meaning "
-        "(after key nouns, feelings, or transitions). Do NOT overuse — aim for tasteful placement.\n"
-        "   • Choose emojis that match the topic tone (e.g. 🚀 🌕 👨‍🚀 for space; 📈 💡 🧠 for business; "
-        "❤️ 🌱 🌍 for lifestyle). Avoid random or unrelated emojis.\n"
-        "- Use clear, engaging language suitable for a general audience.\n"
-        "- Where useful, add short bulleted lists using '- ' (1-2 lists max).\n"
-        "- Be factually accurate; do not invent citations.\n"
-        "- Do NOT include any preamble like 'Sure, here is the article'. Output ONLY the article."
+        f"USER INPUT: {topic}\n"
+        f"REQUESTED FORMAT: {article_type}\n\n"
+        "Generate the article now, following the OUTPUT FORMAT rules exactly."
     )
 
 
+def _strip_code_fences(text: str) -> str:
+    text = text.strip()
+    text = re.sub(r"^```(?:html|HTML)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
+    return text.strip()
+
+
+def sanitize_html(html: str) -> str:
+    """Public helper: run any HTML through the strict tag whitelist."""
+    if not html:
+        return ""
+    return bleach.clean(html, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=True).strip()
+
+
 def generate_article(topic: str, article_type: str) -> dict:
-    """Generate an article using Claude. Returns {title, content}."""
+    """Generate an article using Claude. Returns {title, content} where content is sanitized HTML."""
     client = _get_client()
     model = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-5-20250929")
 
     message = client.messages.create(
         model=model,
         max_tokens=5000,
-        messages=[{"role": "user", "content": _build_prompt(topic, article_type)}],
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": _build_user_prompt(topic, article_type)}],
     )
 
-    raw = "".join(block.text for block in message.content if getattr(block, "type", "") == "text").strip()
+    raw = "".join(
+        block.text for block in message.content if getattr(block, "type", "") == "text"
+    )
+    raw = _strip_code_fences(raw)
 
-    # Parse title
+    # Sanitize to the whitelisted tags only
+    clean = sanitize_html(raw)
+
+    # Extract title from first <h1>, then remove it from the body
     title = topic
-    body = raw
-    if raw.upper().startswith("TITLE:"):
-        first_line, _, rest = raw.partition("\n")
-        title = first_line.split(":", 1)[1].strip()
-        body = rest.strip()
+    body = clean
+    h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", clean, flags=re.IGNORECASE | re.DOTALL)
+    if h1_match:
+        title = re.sub(r"<[^>]+>", "", h1_match.group(1)).strip() or topic
+        body = re.sub(
+            r"<h1[^>]*>.*?</h1>", "", clean, count=1, flags=re.IGNORECASE | re.DOTALL
+        ).strip()
+
+    # If model produced no HTML tags at all, wrap in <p>
+    if body and "<" not in body:
+        body = "<p>" + body.replace("\n\n", "</p><p>").replace("\n", "<br/>") + "</p>"
+        body = sanitize_html(body)
 
     return {"title": title, "content": body}

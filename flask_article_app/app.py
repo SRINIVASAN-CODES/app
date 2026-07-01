@@ -17,7 +17,7 @@ from models import (
     db, User, PasswordReset, Article, GenerationHistory,
     SearchHistory, ActivityLog,
 )
-from ai_service import generate_article, ARTICLE_TYPES
+from ai_service import generate_article, ARTICLE_TYPES, sanitize_html
 
 
 def create_app():
@@ -273,7 +273,8 @@ def create_app():
             flash("Title and content are required.", "danger")
             return redirect(url_for("article_view", aid=aid))
         article.title = title
-        article.content = content
+        # Sanitize HTML on save — only whitelisted tags survive
+        article.content = sanitize_html(content)
         db.session.commit()
         log("edit_article", f"article_id={aid}")
         flash("Article updated.", "success")

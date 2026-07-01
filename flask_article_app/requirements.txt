@@ -7,3 +7,4 @@ Werkzeug==3.0.4
 python-dotenv==1.0.1
 anthropic==0.39.0
 email-validator==2.2.0
+bleach==6.1.0

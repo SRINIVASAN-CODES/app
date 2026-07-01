@@ -122,7 +122,7 @@ async function callGenerate(regenId){
     currentId = data.id;
     resTitle.textContent = data.title;
     resType.textContent = data.article_type;
-    resContent.innerHTML = window.renderMarkdown(data.content);
+    resContent.innerHTML = data.content;
     openBtn.href = '/articles/' + data.id;
     editBtn.onclick = () => location.href = '/articles/' + data.id;
     resultLoading.classList.add('d-none');
